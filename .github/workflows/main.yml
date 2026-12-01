@@ -1,0 +1,57 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Prepare web files
+        run: |
+          mkdir -p app_build/www
+          unzip -o perekup_site1.zip -d app_build/www/
+          if [ ! -f app_build/www/index.html ]; then
+            SUBDIR=$(find app_build/www -name "index.html" -exec dirname {} \; | head -n 1)
+            cp -r "$SUBDIR"/* app_build/www/
+          fi
+
+      - name: Wrap with Capacitor iOS
+        working-directory: app_build
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npx cap init "Perekypgame" "com.perekypgame.app" --web-dir=www
+          npx cap add ios
+
+      - name: Build unsigned IPA
+        working-directory: app_build
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/App.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload
+          cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r Perekypgame.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Perekypgame-IPA
+          path: app_build/build/Perekypgame.ipa
