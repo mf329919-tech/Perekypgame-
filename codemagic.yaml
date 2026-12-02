@@ -22,6 +22,7 @@ workflows:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           npx cap init "Perekypgame" "com.perekypgame.app" --web-dir=www
           npx cap add ios
+          npx cap sync ios
       - name: Build unsigned IPA
         script: |
           cd app_build
@@ -29,14 +30,15 @@ workflows:
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
-            -archivePath build/App.xcarchive \
-            archive \
+            -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            build
           mkdir -p build/Payload
-          cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cp -r build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
           cd build && zip -r Perekypgame.ipa Payload
+          ls -lh Perekypgame.ipa
       - name: Upload IPA to GitHub Releases
         script: |
           gh release delete v1.0 -y || true
