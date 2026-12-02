@@ -3,6 +3,9 @@ workflows:
     name: Build Unsigned IPA
     instance_type: mac_mini_m2
     max_build_duration: 30
+    environment:
+      groups:
+        - github
     scripts:
       - name: Prepare web files
         script: |
@@ -34,5 +37,9 @@ workflows:
           mkdir -p build/Payload
           cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
           cd build && zip -r Perekypgame.ipa Payload
+      - name: Upload IPA to GitHub Releases
+        script: |
+          gh release delete v1.0 -y || true
+          gh release create v1.0 app_build/build/Perekypgame.ipa --title "Perekypgame IPA" --notes "Готовый IPA файл"
     artifacts:
       - app_build/build/Perekypgame.ipa
