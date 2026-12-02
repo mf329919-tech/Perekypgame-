@@ -1,0 +1,38 @@
+workflows:
+  ios-ipa-workflow:
+    name: Build Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    scripts:
+      - name: Prepare web files
+        script: |
+          mkdir -p app_build/www
+          unzip -o perekup_site1.zip -d app_build/www/
+          if [ ! -f app_build/www/index.html ]; then
+            SUBDIR=$(find app_build/www -name "index.html" -exec dirname {} \; | head -n 1)
+            cp -r "$SUBDIR"/* app_build/www/
+          fi
+      - name: Wrap with Capacitor iOS
+        script: |
+          cd app_build
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npx cap init "Perekypgame" "com.perekypgame.app" --web-dir=www
+          npx cap add ios
+      - name: Build unsigned IPA
+        script: |
+          cd app_build
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/App.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload
+          cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r Perekypgame.ipa Payload
+    artifacts:
+      - app_build/build/Perekypgame.ipa
